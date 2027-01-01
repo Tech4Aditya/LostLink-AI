@@ -72,4 +72,5 @@ def get_encoder():
     return MultimodalEncoder()
 
 def normalize_text(s: str) -> str:
-    return re.sub(r"\s+", " ", (s or "").strip().lower())
+    cleaned = re.sub(r"[^\w\s]", " ", (s or "").lower())
+    return re.sub(r"\s+", " ", cleaned).strip()
