@@ -1,5 +1,6 @@
 from datetime import datetime
 from pathlib import Path
+from uuid import UUID
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from sqlalchemy import select
 from sqlalchemy.orm import Session, joinedload
@@ -98,7 +99,7 @@ def list_reports(
     return [serialize(r) for r in reports]
 
 @router.get("/{report_id}", response_model=ReportOut)
-def get_report(report_id, user: User = Depends(current_user), db: Session = Depends(get_db)):
+def get_report(report_id: UUID, user: User = Depends(current_user), db: Session = Depends(get_db)):
     report = db.scalar(select(Report).options(joinedload(Report.images)).where(Report.id == report_id))
     if not report or report.user_id != user.id:
         raise HTTPException(404, "Report not found")

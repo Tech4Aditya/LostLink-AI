@@ -1,3 +1,4 @@
+from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select, or_
 from sqlalchemy.orm import Session, joinedload
@@ -20,7 +21,7 @@ def list_matches(user: User = Depends(current_user), db: Session = Depends(get_d
     return db.scalars(stmt).unique().all()
 
 @router.get("/{match_id}", response_model=MatchOut)
-def get_match(match_id, user: User = Depends(current_user), db: Session = Depends(get_db)):
+def get_match(match_id: UUID, user: User = Depends(current_user), db: Session = Depends(get_db)):
     match = db.get(Match, match_id)
     if not match:
         raise HTTPException(404, "Match not found")
@@ -30,7 +31,7 @@ def get_match(match_id, user: User = Depends(current_user), db: Session = Depend
     return match
 
 @router.post("/{match_id}/claims", response_model=ClaimOut)
-def create_claim(match_id, payload: ClaimCreate, user: User = Depends(current_user), db: Session = Depends(get_db)):
+def create_claim(match_id: UUID, payload: ClaimCreate, user: User = Depends(current_user), db: Session = Depends(get_db)):
     match = db.get(Match, match_id)
     if not match:
         raise HTTPException(404, "Match not found")
