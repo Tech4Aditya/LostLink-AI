@@ -1,10 +1,13 @@
 from __future__ import annotations
 from functools import lru_cache
 from pathlib import Path
+import logging
 import re
 import numpy as np
 
 from ..config import get_settings
+
+logger = logging.getLogger(__name__)
 
 class MultimodalEncoder:
     """Lazy SigLIP encoder. Product APIs never import/load the model at startup."""
@@ -36,6 +39,7 @@ class MultimodalEncoder:
             self._model.eval()
             self.available = True
         except Exception as exc:
+            logger.warning("AI model failed to load: %s: %s", type(exc).__name__, exc)
             self.error = f"{type(exc).__name__}: {exc}"
             self.available = False
 

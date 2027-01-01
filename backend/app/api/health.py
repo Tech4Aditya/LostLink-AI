@@ -13,6 +13,5 @@ def health():
         "environment": settings.app_env,
         "ai_enabled": settings.ai_enabled,
         "ai_loaded": encoder.available,
-        "ai_error": encoder.error,
         "model": settings.ai_model_id,
     }
