@@ -10,6 +10,16 @@ https://github.com/user-attachments/assets/d17d2eea-3dc4-44ae-90f8-2baebb5c27cf
 
 A production-minded Lost & Found matching platform built around multimodal retrieval, metadata ranking, privacy-first ownership verification, and a real evaluation pipeline.
 
+[![CI](https://github.com/Tech4Aditya/LostLink-AI/actions/workflows/ci.yml/badge.svg)](https://github.com/Tech4Aditya/LostLink-AI/actions/workflows/ci.yml)
+![Python](https://img.shields.io/badge/Python-3.11+-3776AB?logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-0.116-009688?logo=fastapi&logoColor=white)
+![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL_18-pgvector-4169E1?logo=postgresql&logoColor=white)
+![License](https://img.shields.io/badge/License-MIT-green.svg)
+
+
+
+
 ## What this repository contains
 
 - `backend/` — FastAPI API, PostgreSQL/pgvector models, auth, reports, matching, verification
@@ -68,6 +78,33 @@ npm install
 npm run dev
 ```
 
+## 🏗️ Architecture Diagram
+
+```mermaid
+graph TD
+    User([User / Browser]) -->|HTTP :5173| FE[Frontend: React 19 + Vite]
+    FE -->|Vite Proxy /api/v1 & /uploads| API[Backend: FastAPI + Uvicorn :8000]
+
+    subgraph Backend Services
+        API --> Auth[JWT Auth & Argon2]
+        API --> Reports[Reports & Uploads API]
+        API --> MatchSvc[Matching & Ranking Service]
+        Reports --> Storage[(Local Uploads /uploads)]
+    end
+
+    subgraph AI Layer - Lazy Loaded
+        Reports -->|Text & Image| SigLIP[SigLIP Encoder<br/>google/siglip-base-patch16-224]
+        SigLIP -->|768-dim Embeddings| Reports
+        MatchSvc -.->|Fallback if AI_ENABLED=false| TokenFallback[Deterministic Token & Metadata Matcher]
+    end
+
+    subgraph Database
+        API --> DB[(PostgreSQL 18 + pgvector<br/>users, reports, images, matches, claims)]
+        MatchSvc --> DB
+    end
+```
+
+
 ## AI modes
 
 `.env`:
@@ -108,6 +145,32 @@ Reunification
 ```
 
 Never expose private verification answers in a public listing.
+
+## 🔄 System Design Flowchart
+
+```mermaid
+flowchart TD
+    Start([User Registers / Logs In]) --> Submit[Submit Lost or Found Report<br/>Details + Optional Photo]
+    Submit --> SaveDB[(Persist Report to PostgreSQL)]
+    SaveDB --> AICheck{AI_ENABLED = true?}
+
+    AICheck -->|Yes| Embed[Generate 768-dim Text & Image<br/>Embeddings via SigLIP]
+    AICheck -->|No / Model Unavailable| Fallback[Use Token Similarity Fallback]
+
+    Embed --> Retrieve[Retrieve Active Opposite-Type Reports]
+    Fallback --> Retrieve
+
+    Retrieve --> Rank["Compute Weighted Candidate Score<br/>Visual 45% · Text 25% · Attr 12% · Loc 10% · Time 8%"]
+    Rank --> Threshold{final_score >= 0.52?}
+
+    Threshold -->|No| Wait[Keep Report Active for Future Matches]
+    Threshold -->|Yes| StoreMatch[(Save Candidate Match & Explanation)]
+
+    StoreMatch --> Review[User Reviews Candidate Signals]
+    Review --> Claim[Submit Private Ownership Detail<br/>POST /api/v1/matches/:id/claims]
+    Claim --> Verify[Human / Admin Verification]
+    Verify --> Reunite([Item Reunification])
+```
 
 ## ML workflow
 
@@ -182,3 +245,27 @@ If the stack is already running, use:
 ```powershell
 .\scripts\repair-db.ps1
 ```
+
+## ✨ Features
+- **Multimodal AI Retrieval:** Uses `google/siglip-base-patch16-224` to generate 768-dimensional text and image embeddings stored in PostgreSQL with `pgvector`.
+- **Resilient Graceful Fallback:** Product APIs stay online even if `AI_ENABLED=false` or the model fails to load, falling back to deterministic token, category, color, Haversine distance, and time-decay scoring.
+- **Explainable Candidate Ranking:** Every match exposes a breakdown across 5 signals (Visual, Text, Attributes, Location, Time) plus human-readable reasons.
+- **Privacy-First Ownership Verification:** AI scores are treated strictly as candidate evidence; users submit private verification details via claims without exposing them publicly.
+- **Modern Full-Stack Setup:** React 19 + Vite UI with light/dark mode, JWT + Argon2 auth, Alembic migrations, and one-command Docker Compose setup.
+
+## 🌍 Potential Impact
+- **Faster Campus & Community Recovery:** Replaces fragmented noticeboards and chat groups with automated multimodal matching.
+- **Reduced Fraudulent Claims:** Separating public listings from private ownership challenges protects high-value items from false claims.
+- **Production-Minded ML Foundation:** Includes object-level split guidelines (`docs/ML_DATASET.md`) and a Recall@K evaluator (`ai/evaluate_retrieval.py`) to prevent data leakage during future fine-tuning.
+
+## ✅ Project Checklist
+- [x] FastAPI backend with JWT authentication & Argon2 password hashing
+- [x] PostgreSQL 18 + `pgvector` schema with idempotent Alembic migrations
+- [x] Lazy-loaded SigLIP multimodal encoder with deterministic fallback
+- [x] 5-signal weighted candidate matching & private claim submission
+- [x] React 19 + Vite dashboard with light/dark theme support
+- [x] GitHub Actions CI (`ruff`, `pytest`, frontend `vite build`)
+- [ ] Renormalize match weights when images or AI are unavailable
+- [ ] `pgvector` nearest-neighbor candidate retrieval
+- [ ] Admin role enforcement & claim review endpoints
+- [ ] Production hardening (private object storage, signed URLs, rate limiting — see `docs/PRODUCTION_CHECKLIST.md`)
